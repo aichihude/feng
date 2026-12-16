@@ -1,0 +1,124 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1200" viewBox="0 0 900 1200">
+  <defs>
+    <radialGradient id="sun" cx="38%" cy="34%" r="74%">
+      <stop offset="0" stop-color="#ffb02e"/>
+      <stop offset="0.42" stop-color="#ff5a0a"/>
+      <stop offset="0.78" stop-color="#f02d00"/>
+      <stop offset="1" stop-color="#a91200"/>
+    </radialGradient>
+    <linearGradient id="fade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#080706" stop-opacity="0"/>
+      <stop offset="1" stop-color="#080706" stop-opacity="0.85"/>
+    </linearGradient>
+    <linearGradient id="slash" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ff6a13"/>
+      <stop offset="1" stop-color="#ff2e00"/>
+    </linearGradient>
+    <filter id="noise" x="-10%" y="-10%" width="120%" height="120%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.82" numOctaves="3" seed="11" stitchTiles="stitch" result="n"/>
+      <feColorMatrix in="n" type="saturate" values="0" result="g"/>
+      <feComponentTransfer in="g" result="c">
+        <feFuncA type="linear" slope="0.5"/>
+      </feComponentTransfer>
+      <feBlend in="SourceGraphic" in2="c" mode="overlay"/>
+    </filter>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="18"/>
+    </filter>
+    <filter id="ink" x="-10%" y="-10%" width="120%" height="120%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="4" result="t"/>
+      <feDisplacementMap in="SourceGraphic" in2="t" scale="9" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <clipPath id="cardClip">
+      <rect width="900" height="1200"/>
+    </clipPath>
+    <clipPath id="sunClip">
+      <circle cx="452" cy="452" r="318"/>
+    </clipPath>
+    <pattern id="grid" width="54" height="54" patternUnits="userSpaceOnUse">
+      <path d="M54 0H0V54" fill="none" stroke="#f4efe4" stroke-opacity="0.06" stroke-width="1"/>
+    </pattern>
+  </defs>
+
+  <g clip-path="url(#cardClip)">
+    <rect width="900" height="1200" fill="#080706"/>
+    <rect width="900" height="1200" fill="url(#grid)"/>
+
+    <!-- sun glow -->
+    <circle cx="452" cy="452" r="350" fill="#ff3b00" opacity="0.26" filter="url(#soft)"/>
+    <!-- wind rings behind sun -->
+    <g fill="none" stroke="#f4efe4">
+      <circle cx="452" cy="452" r="352" stroke-opacity="0.16" stroke-width="1.5" stroke-dasharray="4 13"/>
+      <circle cx="452" cy="452" r="384" stroke-opacity="0.1" stroke-width="1"/>
+      <path d="M-30 656 C 190 560, 330 604, 520 432 S 790 252, 946 300" stroke-opacity="0.3" stroke-width="2"/>
+      <path d="M-40 700 C 210 612, 372 660, 566 476 S 784 316, 950 356" stroke-opacity="0.18" stroke-width="1.5"/>
+    </g>
+
+    <!-- big red sun -->
+    <circle cx="452" cy="452" r="318" fill="url(#sun)"/>
+    <!-- concentric cut lines inside sun -->
+    <g clip-path="url(#sunClip)" fill="none" stroke="#080706">
+      <circle cx="452" cy="452" r="272" stroke-opacity="0.25" stroke-width="2"/>
+      <circle cx="452" cy="452" r="236" stroke-opacity="0.18" stroke-width="1.5"/>
+      <path d="M-60 610 L 960 250" stroke-opacity="0.7" stroke-width="7"/>
+      <path d="M-60 650 L 960 292" stroke-opacity="0.3" stroke-width="2"/>
+      <path d="M-60 300 L 960 640" stroke-opacity="0.22" stroke-width="2"/>
+      <!-- horizontal half-tone bands -->
+      <g stroke-opacity="0.85" stroke-width="3">
+        <path d="M110 606 H 800"/><path d="M110 620 H 800"/><path d="M110 634 H 800"/>
+      </g>
+    </g>
+
+    <!-- giant brush character -->
+    <g filter="url(#ink)">
+      <text x="458" y="700" text-anchor="middle" font-family="STXingkai, STKaiti, KaiTi, serif" font-size="592" fill="#f4efe4" transform="rotate(-3 458 500)">风</text>
+      <text x="468" y="707" text-anchor="middle" font-family="STXingkai, STKaiti, KaiTi, serif" font-size="592" fill="none" stroke="#080706" stroke-opacity="0.15" stroke-width="3" transform="rotate(-3 458 500)">风</text>
+    </g>
+
+    <!-- sweeping foreground wind lines -->
+    <g fill="none" stroke-linecap="round">
+      <path d="M-20 786 C 200 722, 408 768, 590 604 S 790 466, 930 486" stroke="#f4efe4" stroke-width="3" stroke-opacity="0.9"/>
+      <path d="M-20 808 C 240 752, 426 782, 610 632 S 800 512, 940 528" stroke="#f4efe4" stroke-width="1.5" stroke-opacity="0.55"/>
+      <path d="M-20 842 C 240 802, 470 822, 660 684 S 830 590, 960 606" stroke="#ff5a0a" stroke-width="3" stroke-opacity="0.85"/>
+      <path d="M 20 858 C 260 822, 480 846, 690 700 S 870 620, 950 634" stroke="#f4efe4" stroke-width="1" stroke-opacity="0.3"/>
+      <path d="M 636 122 L 590 174 M 686 122 L 640 174" stroke="#ff5a0a" stroke-width="4" stroke-opacity="0.8"/>
+    </g>
+
+    <!-- top bar -->
+    <g font-family="Bahnschrift, 'Arial Narrow', Arial, sans-serif" fill="#f4efe4">
+      <text x="62" y="86" font-size="38" font-weight="800" letter-spacing="4">FENG</text>
+      <text x="168" y="86" font-family="Consolas, 'Courier New', monospace" font-size="18" letter-spacing="3" fill-opacity="0.6">/ 风</text>
+      <text x="838" y="82" text-anchor="end" font-family="Consolas, 'Courier New', monospace" font-size="18" letter-spacing="3" fill-opacity="0.72">VOL. 01 — 2026</text>
+      <path d="M 62 106 H 838" stroke="#f4efe4" stroke-opacity="0.28" stroke-width="1.5"/>
+    </g>
+
+    <!-- bottom title block -->
+    <rect x="0" y="888" width="900" height="312" fill="url(#fade)"/>
+    <path d="M 62 902 H 838" stroke="#f4efe4" stroke-opacity="0.3" stroke-width="1.5"/>
+    <g font-family="Consolas, 'Courier New', monospace" fill="#ff6a13" font-size="18" letter-spacing="3">
+      <text x="62" y="940">THE 40-SECOND CUT</text>
+      <text x="838" y="940" text-anchor="end" fill="#f4efe4" fill-opacity="0.62">127.0 BPM / 00:40</text>
+    </g>
+    <g font-family="Impact, 'Arial Narrow', 'Bahnschrift', sans-serif" fill="#f4efe4" font-weight="900">
+      <text x="58" y="1062" font-size="138" letter-spacing="1" textLength="780" lengthAdjust="spacingAndGlyphs">CAUSE ALL</text>
+      <text x="58" y="1170" font-size="138" letter-spacing="1">I NEED</text>
+    </g>
+    <g transform="translate(686 1108) rotate(-8)">
+      <rect x="0" y="0" width="152" height="48" rx="0" fill="#ff5a0a"/>
+      <text x="76" y="32" text-anchor="middle" font-family="Consolas, monospace" font-size="19" font-weight="700" fill="#080706" letter-spacing="2">sleepyyer</text>
+    </g>
+    <g transform="translate(686 1172)" font-family="Consolas, monospace" fill="#f4efe4" fill-opacity="0.55" font-size="15" letter-spacing="2">
+      <text x="0" y="0">RIDE THE WIND</text>
+    </g>
+
+    <!-- red registration marks -->
+    <g stroke="#ff5a0a" stroke-width="2">
+      <path d="M 62 452 h 18 M 71 443 v 18"/>
+      <path d="M 820 700 h 18 M 829 691 v 18"/>
+    </g>
+  </g>
+
+  <!-- subtle film grain overlay -->
+  <rect width="900" height="1200" fill="#f4efe4" opacity="0.035" style="mix-blend-mode:overlay" filter="url(#noise)"/>
+  <rect x="10" y="10" width="880" height="1180" fill="none" stroke="#f4efe4" stroke-opacity="0.16" stroke-width="1"/>
+</svg>

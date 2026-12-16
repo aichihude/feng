@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="14" fill="#080706"/>
+  <circle cx="32" cy="32" r="23" fill="#ff4d0a"/>
+  <path d="M8 19 L56 10" stroke="#080706" stroke-width="4"/>
+  <path d="M10 45 L56 36" stroke="#080706" stroke-width="4"/>
+  <text x="32" y="46" text-anchor="middle" font-family="STXingkai, KaiTi, serif" font-size="42" fill="#f4efe4">风</text>
+</svg>
