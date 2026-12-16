@@ -55,6 +55,10 @@
   const cursorGlow = $('#cursorGlow');
   const whySection = $('#why');
   const finalSection = $('#final');
+  const wechatGuide = $('#wechatGuide');
+  const wechatGuideUrl = $('#wechatGuideUrl');
+  const wechatCopyLink = $('#wechatCopyLink');
+  const wechatCopyStatus = $('#wechatCopyStatus');
 
   let duration = FALLBACK_DURATION;
 
@@ -109,18 +113,28 @@
   /* ------------------------------------------------------------------------
      Audio graph + playback
      ------------------------------------------------------------------------ */
+  const userAgent = navigator.userAgent || '';
+  const isWeChat = /micromessenger|wxwork/i.test(userAgent);
+  const isFileProtocol = window.location.protocol === 'file:';
+  const levels = { energy: 0, bass: 0, mid: 0, high: 0 };
+
   let audioCtx = null;
   let analyser = null;
   let freqData = null;
   let graphConnected = false;
-  const levels = { energy: 0, bass: 0, mid: 0, high: 0 };
+  let playAttempt = 0;
+  let playWatchdog = 0;
+  let weChatGuideOpen = false;
+  let lastFocusedBeforeGuide = null;
+
+  if (isWeChat) body.classList.add('is-wechat');
 
   function ensureAudioGraph() {
     if (audioCtx) return;
-    // Opened directly from disk (file://), Web Audio cannot read the media element
-    // and would output silence. Let the <audio> element play normally instead;
-    // the visualizer already has a time-based fallback for this case.
-    if (window.location.protocol === 'file:') return;
+    // file:// is blocked by CORS, and WeChat's in-app browser can silently mute
+    // or refuse Web Audio media-element routing. Play natively there and let the
+    // visualizer use its time-based fallback instead.
+    if (isFileProtocol || isWeChat) return;
     try {
       const AudioContextClass = window.AudioContext || window.webkitAudioContext;
       if (!AudioContextClass) return;
@@ -143,22 +157,105 @@
     }
   }
 
-  async function playAudio() {
+  function clearPlayWatchdog() {
+    if (playWatchdog) {
+      window.clearTimeout(playWatchdog);
+      playWatchdog = 0;
+    }
+  }
+
+  function bridgeCanPlay() {
+    return isWeChat && window.WeixinJSBridge && typeof window.WeixinJSBridge.invoke === 'function';
+  }
+
+  function showPlaybackFailure(error) {
+    if (isWeChat) {
+      openWeChatGuide();
+      return;
+    }
+    if (error && error.name === 'NotAllowedError') {
+      showToast('浏览器拦住了播放，再点一次 PLAY 试试。');
+    } else {
+      showToast('音频没有播放成功，请刷新页面或换一个浏览器再试。');
+    }
+  }
+
+  function retryViaWeChatBridge(attempt) {
+    if (!bridgeCanPlay()) return false;
+    let called = false;
+    try {
+      // Official WeChat workaround: call play() from inside getNetworkType's callback.
+      window.WeixinJSBridge.invoke('getNetworkType', {}, () => {
+        called = true;
+        if (attempt === playAttempt) attemptPlayback(true);
+      });
+    } catch (error) {
+      return false;
+    }
+    window.setTimeout(() => {
+      if (called || attempt !== playAttempt) return;
+      if (!audio.paused || audio.ended) return;
+      playAttempt += 1;
+      clearPlayWatchdog();
+      showPlaybackFailure(null);
+    }, 1400);
+    return true;
+  }
+
+  function handlePlaybackFailure(error, attempt, viaBridge) {
+    if (attempt !== playAttempt) return;
+    clearPlayWatchdog();
+    if (audio.ended) return;
+    if (error && error.name === 'AbortError') return;
+    if (!viaBridge && retryViaWeChatBridge(attempt)) return;
+    showPlaybackFailure(error);
+  }
+
+  function attemptPlayback(viaBridge) {
+    const attempt = ++playAttempt;
+    clearPlayWatchdog();
+    let result;
+    try {
+      // Calling play() synchronously inside the click/tap is essential for iOS Safari
+      // and WeChat's in-app browser. Never await AudioContext.resume() before this.
+      result = audio.play();
+    } catch (error) {
+      result = Promise.reject(error);
+    }
+    if (audioCtx && audioCtx.state === 'suspended') {
+      try {
+        const resumed = audioCtx.resume();
+        if (resumed && typeof resumed.catch === 'function') resumed.catch(() => {});
+      } catch (error) { /* noop */ }
+    }
+    if (result && typeof result.then === 'function') {
+      result.then(() => {
+        if (attempt === playAttempt) clearPlayWatchdog();
+      }).catch((error) => {
+        handlePlaybackFailure(error, attempt, viaBridge);
+      });
+    }
+    playWatchdog = window.setTimeout(() => {
+      if (attempt !== playAttempt) return;
+      if (!audio.paused || audio.ended) {
+        clearPlayWatchdog();
+        return;
+      }
+      handlePlaybackFailure(null, attempt, viaBridge);
+    }, 1400);
+  }
+
+  function playAudio() {
     if (audio.ended || audio.currentTime >= duration - 0.04) {
       try { audio.currentTime = 0; } catch (error) { /* noop */ }
     }
     ensureAudioGraph();
-    if (audioCtx && audioCtx.state === 'suspended') {
-      try { await audioCtx.resume(); } catch (error) { /* noop */ }
-    }
-    try {
-      await audio.play();
-    } catch (error) {
-      showToast('浏览器拦住了播放，再点一次 PLAY 试试。');
-    }
+    attemptPlayback(false);
   }
 
   function pauseAudio() {
+    playAttempt += 1;
+    clearPlayWatchdog();
     audio.pause();
   }
 
@@ -172,6 +269,137 @@
     try { audio.currentTime = target; } catch (error) { /* noop */ }
     if (options.play) playAudio();
     updateTransport(true);
+  }
+
+  /* ------------------------------------------------------------------------
+     WeChat in-app browser fallback guide
+     ------------------------------------------------------------------------ */
+  function getShareUrl() {
+    return `${window.location.origin}${window.location.pathname}`;
+  }
+
+  function openWeChatGuide() {
+    if (!wechatGuide || weChatGuideOpen) return;
+    weChatGuideOpen = true;
+    const active = document.activeElement;
+    lastFocusedBeforeGuide = active && active !== document.body && typeof active.focus === 'function' ? active : null;
+    if (wechatGuideUrl) wechatGuideUrl.textContent = getShareUrl().replace(/^https?:\/\//, '');
+    if (wechatCopyStatus) {
+      wechatCopyStatus.textContent = '';
+      wechatCopyStatus.classList.remove('is-error');
+    }
+    wechatGuide.hidden = false;
+    body.classList.add('is-guide-open');
+    window.setTimeout(() => {
+      if (!weChatGuideOpen) return;
+      const focusTarget = wechatCopyLink || wechatGuide.querySelector('[data-wx-close]');
+      if (focusTarget) focusTarget.focus({ preventScroll: true });
+    }, 40);
+  }
+
+  function closeWeChatGuide() {
+    if (!wechatGuide || !weChatGuideOpen) return;
+    weChatGuideOpen = false;
+    wechatGuide.hidden = true;
+    body.classList.remove('is-guide-open');
+    if (lastFocusedBeforeGuide && typeof lastFocusedBeforeGuide.focus === 'function') {
+      try { lastFocusedBeforeGuide.focus({ preventScroll: true }); } catch (error) { /* noop */ }
+    }
+    lastFocusedBeforeGuide = null;
+  }
+
+  function getGuideFocusables() {
+    if (!wechatGuide) return [];
+    return $$('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])', wechatGuide)
+      .filter((element) => !element.disabled && element.offsetParent !== null);
+  }
+
+  function trapGuideFocus(event) {
+    const items = getGuideFocusables();
+    if (!items.length) return;
+    const first = items[0];
+    const last = items[items.length - 1];
+    const active = document.activeElement;
+    if (event.shiftKey) {
+      if (active === first || !wechatGuide.contains(active)) {
+        event.preventDefault();
+        last.focus();
+      }
+    } else if (active === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  }
+
+  async function copyShareUrl() {
+    const url = getShareUrl();
+    let copied = false;
+    if (navigator.clipboard && window.isSecureContext) {
+      try {
+        await navigator.clipboard.writeText(url);
+        copied = true;
+      } catch (error) {
+        copied = false;
+      }
+    }
+    if (!copied) {
+      try {
+        const helper = document.createElement('textarea');
+        helper.value = url;
+        helper.setAttribute('readonly', '');
+        helper.style.position = 'fixed';
+        helper.style.left = '-9999px';
+        helper.style.top = '0';
+        helper.style.opacity = '0';
+        document.body.appendChild(helper);
+        helper.select();
+        helper.setSelectionRange(0, url.length);
+        copied = document.execCommand('copy');
+        helper.remove();
+      } catch (error) {
+        copied = false;
+      }
+    }
+    if (!copied && bridgeCanPlay()) {
+      try {
+        window.WeixinJSBridge.invoke('setClipboardData', { data: url }, () => {});
+        copied = true;
+      } catch (error) {
+        copied = false;
+      }
+    }
+    if (wechatCopyStatus) {
+      wechatCopyStatus.textContent = copied
+        ? '网址已复制，去浏览器里粘贴打开吧。'
+        : '自动复制失败，请长按上方网址手动复制。';
+      wechatCopyStatus.classList.toggle('is-error', !copied);
+    }
+    if (wechatCopyLink) {
+      if (!wechatCopyLink.dataset.originalLabel) {
+        wechatCopyLink.dataset.originalLabel = wechatCopyLink.textContent;
+      }
+      wechatCopyLink.textContent = copied ? '已复制 ✓' : '复制网址';
+      window.setTimeout(() => {
+        if (wechatCopyLink) wechatCopyLink.textContent = wechatCopyLink.dataset.originalLabel || '复制网址';
+      }, 1800);
+    }
+  }
+
+  if (wechatGuide) {
+    if (wechatGuideUrl) wechatGuideUrl.textContent = getShareUrl().replace(/^https?:\/\//, '');
+    wechatGuide.addEventListener('click', (event) => {
+      if (event.target && event.target.closest && event.target.closest('[data-wx-close]')) closeWeChatGuide();
+    });
+    if (wechatCopyLink) wechatCopyLink.addEventListener('click', copyShareUrl);
+    document.addEventListener('keydown', (event) => {
+      if (!weChatGuideOpen) return;
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeWeChatGuide();
+        return;
+      }
+      if (event.key === 'Tab') trapGuideFocus(event);
+    });
   }
 
   $$('[data-play]').forEach((button) => {
@@ -188,11 +416,17 @@
     body.classList.add('is-playing');
     updatePlayLabels();
   });
+  audio.addEventListener('playing', () => {
+    clearPlayWatchdog();
+  });
   audio.addEventListener('pause', () => {
+    clearPlayWatchdog();
     body.classList.remove('is-playing');
     updatePlayLabels();
   });
   audio.addEventListener('ended', () => {
+    playAttempt += 1;
+    clearPlayWatchdog();
     body.classList.remove('is-playing');
     updatePlayLabels();
     showToast('燃完了。再来一次？');
@@ -204,7 +438,13 @@
     }, 650);
   });
   audio.addEventListener('error', () => {
-    showToast('音频没有加载成功，请用「启动Feng.cmd」打开网站再试。');
+    if (isWeChat && playAttempt > 0) {
+      openWeChatGuide();
+    } else if (isFileProtocol) {
+      showToast('音频没有加载成功，请用「启动Feng.cmd」打开网站再试。');
+    } else {
+      showToast('音频加载失败，请刷新页面或换一个浏览器再试。');
+    }
   });
 
   /* ------------------------------------------------------------------------
@@ -741,6 +981,7 @@
      Keyboard shortcuts
      ------------------------------------------------------------------------ */
   window.addEventListener('keydown', (event) => {
+    if (weChatGuideOpen) return;
     const target = event.target;
     const interactive = target && target.closest
       ? target.closest('button, a, input, textarea, select, [role="slider"], [contenteditable="true"]')

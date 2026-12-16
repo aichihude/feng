@@ -186,9 +186,18 @@ FENG 是一个以巨字、海报、红日和橙色声明区为主视觉的音乐
   - 终章主按钮高度约 76px；
   - Dock 播放按钮 42px。
   - 顶栏 `PLAY 40s` 属于紧凑型次要入口，主入口始终是 Hero 大按钮与播放器按钮。
-- **首次播放必须由用户手势触发**：`ensureAudioGraph()` 与 `audioCtx.resume()` 都放在点击事件处理里执行，符合 iOS Safari / Android Chrome 的自动播放策略。
-- **音频加载失败兜底**：`play()` 失败时给出文字提示；音频加载错误时提示通过本地服务器打开。
+- **首次播放必须由用户手势触发**：`audio.play()` 在 `click / tap` 的同步调用栈里立即执行，不等待任何 Promise；Web Audio 图的创建与 `audioCtx.resume()` 也在同一次手势中发起，但绝不挡在 `play()` 前面。这是 iOS Safari 与微信内置浏览器能否出声的关键。
+- **音频加载失败兜底**：普通浏览器 `play()` 失败时给出文字提示；微信中改为打开专用的「在浏览器中打开」引导层（见下）。
 - **直接打开文件时的降级**：`file://` 协议下浏览器会因 CORS 让 `MediaElementAudioSource` 输出静音，所以代码直接跳过 Web Audio 声纹分析，改用基于时间的节奏脉冲驱动风场与声浪；音频仍由 `<audio>` 正常播放。通过 HTTP 访问时则启用真实频谱分析。
+- **微信内置浏览器专项适配**（`MicroMessenger` / `wxwork`）：
+  - **原生音频优先**：通过 UA 识别微信环境后，直接跳过 `createMediaElementSource` 媒体路由，由原生 `<audio>` 输出声音；微信下不创建 `AudioContext`，声浪与风场自动切到基于时间的节奏脉冲，不会因为 Web Audio 被微信内核静音或拒绝而无声。
+  - **同步播放**：`playAudio()` 不再等 `audioCtx.resume()` 完成后再播放，改为先同步调用 `audio.play()`，再并行恢复音频上下文，避免丢失微信 / iOS 的用户手势授权。`<audio>` 同时带 `playsinline`、`webkit-playsinline`、`x5-playsinline` 属性。
+  - **桥接重试**：若 `play()` 被拒绝，或 1.4 秒后仍处于暂停状态，且页面存在 `window.WeixinJSBridge`，会执行 `WeixinJSBridge.invoke('getNetworkType', {}, callback)` 并在回调里重试一次 `play()`，兼容限制更严格的微信版本；若桥接回调始终不返回，1.4 秒后进入兜底引导。
+  - **兜底引导层**：微信仍然拦截时，自动打开 `#wechatGuide` 弹层。右上角有指向微信菜单的「点右上角 ··· 在浏览器打开」悬浮提示；弹层内包含三步操作说明、当前网址、「复制网址」与「留在微信里继续看」按钮。播放成功时不会出现，不打扰正常体验。
+  - 弹层效果见 [preview/mobile-wechat-guide.png](preview/mobile-wechat-guide.png)。
+  - **复制兜底链路**：`navigator.clipboard.writeText()` → 隐藏 `textarea` + `document.execCommand('copy')` → `WeixinJSBridge.invoke('setClipboardData')`；全部失败时提示用户长按可见网址手动复制。
+  - **弹层可用性**：`role="dialog"` + `aria-modal="true"`，打开后焦点移入、Tab 焦点循环、`Esc` / 点遮罩 / 关闭按钮均可关闭，打开期间锁定页面滚动；≤ 380px 或高度 ≤ 620px 时隐藏冗余的三步列表以保证卡片不遮挡、不溢出（320×700 下卡片高约 479px，位于安全区内）。
+  - **能力边界**：微信不允许普通网页脚本强制跳转到系统浏览器，所以无法在页面里实现「点一下自动弹到 Safari」；最稳妥的远程兜底就是引导用户点右上角菜单选择「在浏览器中打开」。如果微信版本放宽了限制，正常路径会直接播音乐，不出现引导层。
 - **手势与滚动**：
   - 声浪使用 `touch-action: pan-y`，不阻断页面纵向滚动；
   - Hero 的背景层、红日、跑马灯、噪点层全部 `pointer-events: none`，不会拦截滑动；
@@ -248,9 +257,17 @@ FENG 是一个以巨字、海报、红日和橙色声明区为主视觉的音乐
 - 直接打开 `index.html`（file://）与本地 HTTP 两种模式均可播放。
 - 减少动态模式：所有内容直接可见，播放逻辑正常。
 
+**微信专项验证**（Chromium 无头 + 模拟 iPhone 微信 UA + 触摸模拟，`--mute-audio` 静音运行）
+
+- 桌面 UA：`AudioContext` 创建 1 次，点击后正常播放，引导层保持隐藏。
+- 微信 UA：`body` 增加 `is-wechat`，`AudioContext` 创建 0 次，点击后原生音频时间正常推进，引导层不出现。
+- 微信 UA + 强制 `play()` 拒绝：引导层在 500ms 内出现，焦点移入弹层，显示当前网址，复制按钮有状态反馈，`Esc` 与点击遮罩均可关闭，重新点击播放可再次唤起。
+- 注入模拟 `WeixinJSBridge`：`getNetworkType` 被调用，第一次 `play()` 失败后由桥接回调重试成功，不显示引导层。
+- 320×700：弹层卡片高 479px，顶部 110px / 底部 590px，未与顶部菜单提示重叠，无横向溢出。
+
 **尚未覆盖**
 
-- 本次未在实体 iPhone / Android 手机上实测，发布前建议在 iOS Safari、Android Chrome、微信内置浏览器各跑一遍首屏、音频播放、横竖屏切换。
+- 本次未在实体 iPhone / Android 手机上实测，发布前建议在 iOS Safari、Android Chrome、微信内置浏览器（含企业微信）各跑一遍首屏、音频播放、横竖屏切换和弹层复制。
 - GitHub Pages 需要 HTTPS，音频与封面均为同源相对路径，不受混合内容限制。
 
 ---

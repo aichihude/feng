@@ -376,7 +376,38 @@
   </aside>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <audio id="audio" src="assets/feng-cut.mp3" preload="auto"></audio>
+  <audio id="audio" src="assets/feng-cut.mp3" preload="auto" playsinline webkit-playsinline x5-playsinline="true"></audio>
+
+  <!-- WeChat in-app browser fallback guide -->
+  <div class="wechat-guide" id="wechatGuide" role="dialog" aria-modal="true" aria-labelledby="wechatGuideTitle" aria-describedby="wechatGuideDesc" hidden>
+    <div class="wechat-guide__backdrop" data-wx-close></div>
+    <div class="wechat-guide__pointer" aria-hidden="true">
+      <span>点右上角 ··· 在浏览器打开</span>
+      <b><i></i><i></i><i></i></b>
+    </div>
+    <div class="wechat-guide__card" role="document">
+      <button class="wechat-guide__close" type="button" aria-label="关闭提示" data-wx-close>
+        <span aria-hidden="true">×</span>
+      </button>
+      <p class="kicker wechat-guide__kicker"><span class="kicker__line"></span>WECHAT BROWSER / 播放受限</p>
+      <h2 class="wechat-guide__title" id="wechatGuideTitle">微信里放不出声？<br><em>换个浏览器，继续燃。</em></h2>
+      <p class="wechat-guide__desc" id="wechatGuideDesc">微信内置浏览器会限制网页音频。点右上角 <b>···</b>，选择 <b>在浏览器中打开</b>（iPhone 选「在默认浏览器中打开」或「在 Safari 中打开」），就能完整听到这 40 秒。</p>
+      <ol class="wechat-guide__steps">
+        <li><span>01</span><b>点右上角 ···</b></li>
+        <li><span>02</span><b>选「在浏览器中打开」</b></li>
+        <li><span>03</span><b>按 PLAY，继续燃</b></li>
+      </ol>
+      <div class="wechat-guide__urlbox">
+        <span>当前网址</span>
+        <code id="wechatGuideUrl">aichihude.github.io/feng/</code>
+      </div>
+      <div class="wechat-guide__actions">
+        <button class="wx-btn wx-btn--primary" id="wechatCopyLink" type="button">复制网址</button>
+        <button class="wx-btn" type="button" data-wx-close>留在微信里继续看</button>
+      </div>
+      <p class="wechat-guide__status" id="wechatCopyStatus" role="status"></p>
+    </div>
+  </div>
 
   <noscript>
     <style>.loader{display:none!important}body.is-loading{overflow:auto!important;height:auto!important}</style>
