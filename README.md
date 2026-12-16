@@ -3,6 +3,8 @@
 > 一个为 40 秒高能切片而生的沉浸式单曲网站。  
 > 音乐：**Cause All I Need — sleepyyer**  
 > 企划：**FENG · VOL. 01 / 2026**
+>
+> 手机适配方案：[MOBILE.md](MOBILE.md)
 
 ![FENG 桌面端首页](preview/desktop-hero.png)
 
@@ -78,6 +80,7 @@ Feng/
 ├─ app.js                 播放器、Web Audio、Canvas 风场、交互逻辑
 ├─ server.mjs             零依赖本地静态服务器（支持 Range 请求）
 ├─ 启动Feng.cmd           Windows 一键启动脚本
+├─ MOBILE.md              手机适配方案（断点、触控、性能与验收）
 ├─ README.md              本文件
 ├─ assets/
 │  ├─ feng-cut.mp3        40 秒切片（320 kbps，内含封面）
@@ -108,6 +111,7 @@ node server.mjs --no-open
 - **排版**：英文用压缩无衬线做海报级巨字，中文标题用重宋体压阵，书法「风」字负责情绪和识别度。
 - **动效**：预加载片头 → 标题上滑入场 → 滚动显现 → 红橙声明区 → 全屏终章；所有动效都服从减少动态偏好。
 - **技术**：原生 HTML / CSS / JavaScript，无框架、无外部依赖；音画联动使用 Web Audio `AnalyserNode` + Canvas 2D。
+- **手机适配**：断点策略、触控/音频处理与性能取舍详见 [MOBILE.md](MOBILE.md)。
 
 ---
 
